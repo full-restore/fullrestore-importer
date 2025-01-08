@@ -1,54 +1,58 @@
-
-import {parse} from 'csv-parse';
-import axios from 'axios';
-import * as fs from 'fs';
 import ApiResponse from "./apiResponse";
+import axios from "axios";
+import { Logger} from "log4js";
+import * as dotenv from "dotenv";
+import * as log4js from "log4js";
 
-const URL = process.env.API_URL || 'http://localhost:3000';
-const csvPrefix = "./Full Restore Template - ";
+dotenv.config();
 
-const tournamentCsv: Buffer = fs.readFileSync(
-    csvPrefix + "tournament.csv"
-);
-const playerCsv: Buffer = fs.readFileSync(
-    csvPrefix + "player.csv"
-);
-const byeCsv: Buffer = fs.readFileSync(
-    csvPrefix + "bye.csv"
-);
-const roundCsv: Buffer = fs.readFileSync(
-    csvPrefix + "round.csv"
-);
-const pairingCsv: Buffer = fs.readFileSync(
-    csvPrefix + "pairing.csv"
-);
+const date = new Date();
+log4js.configure({
+    appenders: {
+        console: { type: 'console' },
+        app: { type: 'file', filename: `./logs/importer-${date.getFullYear()}-${date.getMonth()+1}-${date.getDate()} ${date.getHours()}:${date.getMinutes()}:${date.getSeconds()}.log`},
+    },
+    categories: {
+        default: {
+            appenders: ['console', 'app'],
+            level: 'info'
+        }
+    }
+});
 
+const logger: Logger = log4js.getLogger();
+logger.warn("test");
+
+axios.defaults.baseURL = process.env.API_URL || 'http://localhost:3000';
+axios.defaults.headers.common['Authorization'] = `Bearer ${process.env.API_TOKEN}`;
 
 
 async function app() {
-    const process = new ApiResponse(URL);
+    logger.info("Connecting to " + axios.defaults.baseURL);
+    const parser = new ApiResponse(axios.defaults.baseURL);
     try {
-        await process.transformTournament(tournamentCsv);
+        logger.info("Processing players...");
+        await parser.transformPlayer();
+    } catch (error) {
+        logger.error('FATAL: Player CSV Failed:\n', error);
+    }
+    try {
+        await parser.transformTournament();
     } catch (error) {
         console.error('FATAL: Tournament CSV Failed:\n', error);
     }
     try {
-        await process.transformPlayer(playerCsv);
-    } catch (error) {
-        console.error('FATAL: Player CSV Failed:\n', error);
-    }
-    try {
-        await process.transformBye(byeCsv);
-    } catch (error) {
-        console.error('FATAL: Bye CSV Failed:\n', error);
-    }
-    try {
-        await process.transformRound(roundCsv);
+        await parser.transformRound();
     } catch (error) {
         console.error('FATAL: RoundCsv Failed:\n', error);
     }
     try {
-        await process.transformPairing(pairingCsv);
+        await parser.transformBye();
+    } catch (error) {
+        console.error('FATAL: Bye CSV Failed:\n', error);
+    }
+    try {
+        await parser.transformPairing();
     } catch (error) {
         console.error('FATAL: Pairing CSV Failed:\n', error);
     }
