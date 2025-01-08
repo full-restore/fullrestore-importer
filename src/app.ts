@@ -1,4 +1,4 @@
-import ApiResponse from "./apiResponse";
+import Transformers from "./transformers";
 import axios from "axios";
 import { Logger} from "log4js";
 import * as dotenv from "dotenv";
@@ -21,7 +21,6 @@ log4js.configure({
 });
 
 const logger: Logger = log4js.getLogger();
-logger.warn("test");
 
 axios.defaults.baseURL = process.env.API_URL || 'http://localhost:3000';
 axios.defaults.headers.common['Authorization'] = `Bearer ${process.env.API_TOKEN}`;
@@ -29,7 +28,7 @@ axios.defaults.headers.common['Authorization'] = `Bearer ${process.env.API_TOKEN
 
 async function app() {
     logger.info("Connecting to " + axios.defaults.baseURL);
-    const parser = new ApiResponse(axios.defaults.baseURL);
+    const parser = new Transformers(axios.defaults.baseURL);
     try {
         logger.info("Processing players...");
         await parser.transformPlayer();
