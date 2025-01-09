@@ -36,6 +36,8 @@ async function app() {
         logger.error('FATAL: Player CSV Failed:\n', error);
     }
     try {
+        logger.info("Processing tournament...");
+
         await parser.transformTournament();
     } catch (error) {
         console.error('FATAL: Tournament CSV Failed:\n', error);
