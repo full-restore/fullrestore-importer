@@ -33,6 +33,8 @@ class Transformers {
         prize_pool?: number;
         individual_winner?: string;
     };
+    private readonly roundIds: Map<string, number> = new Map();
+
     constructor(URL: string) {
         this.URL = URL;
         this.playersUrl = this.URL + "/api/players";
@@ -56,7 +58,7 @@ class Transformers {
                 throw new Error(`Invalid Discord Username: '${record.discord_user}'`);
             }
             const cleanPsUser: string = cleanPsUsername(record.ps_user).toLowerCase();
-            const existingUser: string = await this.queryAlias(cleanPsUser);
+            const existingUser: string = await this.getExistingAlias(cleanPsUser);
             if (existingUser) {
                 this.players.set(existingUser, cleanPsUser);
                 continue;
@@ -123,7 +125,7 @@ class Transformers {
             team_tour,
             team_winner
         } = tournamentData;
-        const individualWinnerUuid = await this.queryAlias(this.tournament.individual_winner);
+        const individualWinnerUuid = await this.getExistingAlias(this.tournament.individual_winner);
         try {
             logger.info("Processing format...");
             await this.checkFormat(this.tournament.format);
@@ -150,7 +152,7 @@ class Transformers {
             .catch(async(error: { response: { status: number; data: JSON; }; }) => {
                 switch (error.response.status) {
                     case 409: {
-                        await(this.queryTournament());
+                        this.tournament.id = await this.getExistingTournament();
                         logger.warn(`'${tournamentData.name}' already exists: tournament_id is ${this.tournament.id}`);
                         break;
                     }
@@ -162,12 +164,6 @@ class Transformers {
                         throw error;
                 }
             });
-        try {
-            await this.setEntrants();
-        } catch (error) {
-            logger.error('FATAL: Initialising entrants failed: \n', error);
-            throw error;
-        }
     }
 
     async checkFormat(format: string) {
@@ -188,31 +184,52 @@ class Transformers {
     }
 
     async setEntrants() {
-        return new Promise((resolve, reject) => {
-            for (const [ id, user ] of this.players.entries()) {
-                logger.info(`Entrant UUID: ${id} for: ${user}`);
-                axios.post(this.entrantPlayersUrl, { player_id: id, tournament_id: this.tournament.id })
-                    .then((response) => {
-                        logger.info(`'${user}' entered with entrant UUID ${id}`);
-                        resolve(response.data.id);
-                    })
-                    .catch((error: { response: { status: number; data: JSON; }; }) => {
-                        switch (error.response.status) {
-                            case 409:
-                                logger.warn(`WARNING: Entrant '${user}' exists: ${JSON.stringify(error.response.data)}`);
-                                resolve(this.queryEntrant({ player_id: id, tournament_id: this.tournament.id }));
-                                break;
-                            default:
-                                logger.error(`FATAL on setEntrants: ${JSON.stringify(error.response.data)}`);
-                                reject(error);
-                        }
-                    });
+        for (const [ id, user ] of this.players.entries()) {
+            logger.info(`Entrant UUID: ${id} for: ${user}`);
+            await axios.post(this.entrantPlayersUrl, { player_id: id, tournament_id: this.tournament.id })
+                .then((response) => {
+                    logger.info(`'${user}' entered with entrant UUID ${id}`);
+                })
+                .catch((error: { response: { status: number; data: JSON; }; }) => {
+                    switch (error.response.status) {
+                        case 409:
+                            logger.warn(`WARNING: Entrant '${user}' exists: ${JSON.stringify(error.response.data)}`);
+                            this.getExistingEntrant({ player_id: id, tournament_id: this.tournament.id });
+                            break;
+                        default:
+                            logger.error(`FATAL on setEntrants: ${JSON.stringify(error.response.data)}`);
+                            throw (error);
+                    }
+                });
             }
-        });
     }
 
     async transformRound() {
-
+        const csvData: any[] = await loadCsv(roundCsv);
+        let i: number = 1;
+        while (i <= csvData[0].rounds) {
+            await axios.post(this.roundsUrl, {
+                tournament_id: this.tournament.id,
+                round: i,
+                deadline: "1970-01-01T00:00:00.000Z"
+                })
+                .then((response) => {
+                    this.roundIds.set(response.data.id, i);
+                    logger.info(`Round ${i} UUID: ${response.data.id}`);
+                })
+                .catch(async(error: { response: { status: number; data: JSON; }; }) => {
+                    switch (error.response.status) {
+                        case 409:
+                            this.roundIds.set(await this.getExistingRound(i), i);
+                            logger.warn(`WARNING: Round ${i} already exists: ${JSON.stringify(error.response.data)}`);
+                            break;
+                        default:
+                            logger.error(`FATAL on transformRound: ${JSON.stringify(error.response.data)}`);
+                            throw (error);
+                    }
+                });
+            i++;
+        }
     }
 
     async transformBye() {
@@ -223,7 +240,7 @@ class Transformers {
         
     }
 
-    private queryAlias(psAlias: string): Promise<any> {
+    private getExistingAlias(psAlias: string): Promise<any> {
         return new Promise((resolve, reject) => {
             axios.get(this.playerAliasesUrl + "/" + psAlias)
                 .then((response: { data: { player_id: string; }; }) => {
@@ -235,35 +252,47 @@ class Transformers {
                         logger.info(`Player Alias ${psAlias} NOT found.`);
                         resolve(null);
                     } else {
-                        logger.error(`FATAL on findPlayerIdByAlias: ${JSON.stringify(error.response.data)}`);
+                        logger.error(`FATAL on getExistingAlias: ${JSON.stringify(error.response.data)}`);
                         reject(error);
                     }
                 });
         });
     }
 
-    private queryEntrant(entrant: { player_id: string; tournament_id: string }) {
+    private getExistingTournament(): Promise<any> {
+        return new Promise((resolve, reject) => {
+            axios.get(`${this.tournamentsUrl}?name=${this.tournament.name}&season=${this.tournament.season}`)
+                .then((response)  => {
+                    resolve(response.data[0].id);
+                })
+                .catch((error: { response: { status: number; data: JSON; }; }) => {
+                    logger.error(`FATAL on getExistingTournament: ${JSON.stringify(error.response.data)}`);
+                    reject(error);
+                });
+        });
+    }
+
+    private getExistingEntrant(entrant: { player_id: string; tournament_id: string }) {
         return new Promise((resolve, reject) => {
             axios.get(`${this.entrantPlayersUrl}?player_id=${entrant.player_id}&tournament_id=${entrant.tournament_id}`)
                 .then((response: { data : { id: string; }; }) => {
                     resolve(response.data.id);
                 })
-            .catch((error: { response: { status: number; data: JSON; }; }) => {
-                logger.error(`FATAL on queryEntrant: ${JSON.stringify(error.response.data)}`);
-                reject(error);
-            })
+                .catch((error: { response: { status: number; data: JSON; }; }) => {
+                    logger.error(`FATAL on getExistingEntrant: ${JSON.stringify(error.response.data)}`);
+                    reject(error);
+                });
         });
     }
 
-    private queryTournament(): Promise<any> {
+    private getExistingRound(roundNo: number): Promise<any> {
         return new Promise((resolve, reject) => {
-            axios.get(`${this.tournamentsUrl}?name=${this.tournament.name}&season=${this.tournament.season}`)
-                .then((response)  => {
-                    this.tournament.id = response.data[0].id;
-                    resolve(response.data.id);
+            axios.get(`${this.roundsUrl}?tournament_id=${this.tournament.id}&round=${roundNo}`)
+                .then((response) => {
+                    resolve(response.data[0].id);
                 })
                 .catch((error: { response: { status: number; data: JSON; }; }) => {
-                    logger.error(`FATAL on queryTournament: ${JSON.stringify(error.response.data)}`);
+                    logger.error(`FATAL on getExistingRound: ${JSON.stringify(error.response.data)}`);
                     reject(error);
                 });
         });

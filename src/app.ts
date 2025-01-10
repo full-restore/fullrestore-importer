@@ -15,7 +15,7 @@ log4js.configure({
     categories: {
         default: {
             appenders: ['console', 'app'],
-            level: 'info'
+            level: process.env.LOG4JS_LEVEL || 'warning'
         }
     }
 });
@@ -41,6 +41,12 @@ async function app() {
         await parser.transformTournament();
     } catch (error) {
         console.error('FATAL: Tournament CSV Failed:\n', error);
+    }
+    try {
+        await parser.setEntrants();
+    } catch (error) {
+        logger.error('FATAL: Initialising entrants failed: \n', error);
+        throw error;
     }
     try {
         await parser.transformRound();
