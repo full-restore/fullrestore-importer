@@ -1,10 +1,9 @@
 import axios, {AxiosResponse} from "axios";
 import * as fs from 'fs';
-import csv = require('csv-parser');
 import {PathLike} from "node:fs";
 import {getLogger, Logger} from "log4js";
-
 const logger: Logger = getLogger("app");
+import csv from "csv-parser";
 
 const csvPrefix = "./Fullrestore Import Template - ";
 const playerCsv: PathLike = csvPrefix + "player.csv";
@@ -24,7 +23,16 @@ class Transformers {
     private readonly byesUrl: string;
     private readonly pairingsUrl: string;
     private readonly replaysUrl: string;
-
+    private readonly players: Map<string, string> = new Map();
+    private tournament: {
+        id: string;
+        name: string;
+        season: number;
+        format: string;
+        current_round: number;
+        prize_pool?: number;
+        individual_winner?: string;
+    };
     constructor(URL: string) {
         this.URL = URL;
         this.playersUrl = this.URL + "/api/players";
@@ -48,8 +56,11 @@ class Transformers {
                 throw new Error(`Invalid Discord Username: '${record.discord_user}'`);
             }
             const cleanPsUser: string = cleanPsUsername(record.ps_user).toLowerCase();
-            let existingUser: string = await this.findPlayerIdByAlias(cleanPsUser);
-            if (existingUser) continue;
+            const existingUser: string = await this.queryAlias(cleanPsUser);
+            if (existingUser) {
+                this.players.set(existingUser, cleanPsUser);
+                continue;
+            }
 
             record.discord_user.toLowerCase();
             makeEmptyStringsNull(record);
@@ -57,11 +68,11 @@ class Transformers {
             let id: string;
 
             await axios.post(this.playersUrl, record)
-                .then((response) => {
+                .then((response: { data: { id: string; }; }) => {
                     logger.info(`Player '${ps_user}' added with UUID ${response.data.id}`);
                     id = response.data.id;
                 })
-                .catch((error) => {
+                .catch((error: { response: { status: number; data: JSON; }; }) => {
                     switch (error.response.status) {
                         case 409:
                             logger.error(`FATAL: Alias '${cleanPsUser}' already exists on another player`);
@@ -70,22 +81,23 @@ class Transformers {
                             logger.error(`Error 404: Not found on ${this.playersUrl}`);
                             throw error;
                         default:
-                            logger.error(`FATAL: ${JSON.stringify(error.response.data)}`);
+                            logger.error(`FATAL on transformPlayer: ${JSON.stringify(error.response.data)}`);
                             throw error;
                     }
                 });
             await axios.post(this.playerAliasesUrl, { player_id: id, ps_alias: cleanPsUser })
                 .then(() => {
                     logger.info(`Player Alias '${cleanPsUser}' added for ${ps_user}`);
+                    this.players.set(id, cleanPsUser);
                 })
-                .catch((error) => {
+                .catch((error: { response: { status: number; data: JSON; }; }) => {
                     if (error.response.status === 409) {
                         logger.error(`FATAL: Alias '${cleanPsUser}' already exists on another player.`);
                         logger.error(`(If you arrived here from a previous error on this user and have fixed
                         the issue, run the importer again)`);
                         throw error;
                     } else {
-                        logger.error(`FATAL: ${JSON.stringify(error.response.data)}`);
+                        logger.error(`FATAL on transformPlayer Alias: ${JSON.stringify(error.response.data)}`);
                         throw error;
                     }
                 });
@@ -100,12 +112,21 @@ class Transformers {
         }
         const tournamentData = csvData[0];
         makeEmptyStringsNull(tournamentData);
-        const { name, season, format, prize_pool, individual_winner, team_tour, team_winner } = tournamentData
-        const individualWinnerUuid = await this.findPlayerIdByAlias(individual_winner);
-        logger.info(`Adding ${individual_winner} as tournament winner`)
+        this.tournament = tournamentData;
+        const {
+            name,
+            season,
+            format,
+            current_round,
+            prize_pool,
+            individual_winner,
+            team_tour,
+            team_winner
+        } = tournamentData;
+        const individualWinnerUuid = await this.queryAlias(this.tournament.individual_winner);
         try {
             logger.info("Processing format...");
-            await this.checkFormat(format);
+            await this.checkFormat(this.tournament.format);
         } catch (error) {
             logger.error('FATAL: Initialising format failed: \n', error);
             throw error;
@@ -120,40 +141,74 @@ class Transformers {
             team_tour: false, // not implemented
             team_winner: null, // not implemented
         })
-            .then((response) => {
+            .then((response: { data: { id: string; }; }) => {
                 logger.info(`Tournament '${tournamentData.name}' added with UUID ${response.data.id}`);
+                logger.info(`Setting ${individual_winner} as tournament winner`);
+                this.tournament.id = response.data.id;
+                logger.info(`Tournament_id is ${response.data.id}`);
             })
-            .catch((error) => {
+            .catch(async(error: { response: { status: number; data: JSON; }; }) => {
                 switch (error.response.status) {
                     case 409: {
-                        logger.warn(`'${tournamentData.name}' already exists. Continuing...`);
+                        await(this.queryTournament());
+                        logger.warn(`'${tournamentData.name}' already exists: tournament_id is ${this.tournament.id}`);
                         break;
                     }
                     case 404:
                         logger.error(`Error 404: Not found on ${this.playersUrl}`);
                         throw error;
                     default:
-                        logger.error(`FATAL: ${JSON.stringify(error.response.data)}`);
+                        logger.error(`FATAL on transformTournament: ${JSON.stringify(error.response.data)}`);
                         throw error;
                 }
             });
+        try {
+            await this.setEntrants();
+        } catch (error) {
+            logger.error('FATAL: Initialising entrants failed: \n', error);
+            throw error;
+        }
     }
 
     async checkFormat(format: string) {
         await axios.post(this.formatsUrl, { format: format })
-            .then((response) => {
+            .then(() => {
                 logger.info(`Format '${format}' not found; added successfully`);
             })
-            .catch((error) => {
+            .catch((error: { response: { status: number; data: string; }; }) => {
                 switch (error.response.status) {
                     case 409:
                         logger.info(`'${format}' exists. Continuing...`);
                         break;
                     default:
-                        logger.error(`FATAL: ${JSON.stringify(error.response.data)}`);
+                        logger.error(`FATAL on checkFormat: ${JSON.stringify(error.response.data)}`);
                         throw error;
                 }
             });
+    }
+
+    async setEntrants() {
+        return new Promise((resolve, reject) => {
+            for (const [ id, user ] of this.players.entries()) {
+                logger.info(`Entrant UUID: ${id} for: ${user}`);
+                axios.post(this.entrantPlayersUrl, { player_id: id, tournament_id: this.tournament.id })
+                    .then((response) => {
+                        logger.info(`'${user}' entered with entrant UUID ${id}`);
+                        resolve(response.data.id);
+                    })
+                    .catch((error: { response: { status: number; data: JSON; }; }) => {
+                        switch (error.response.status) {
+                            case 409:
+                                logger.warn(`WARNING: Entrant '${user}' exists: ${JSON.stringify(error.response.data)}`);
+                                resolve(this.queryEntrant({ player_id: id, tournament_id: this.tournament.id }));
+                                break;
+                            default:
+                                logger.error(`FATAL on setEntrants: ${JSON.stringify(error.response.data)}`);
+                                reject(error);
+                        }
+                    });
+            }
+        });
     }
 
     async transformRound() {
@@ -168,21 +223,48 @@ class Transformers {
         
     }
 
-    findPlayerIdByAlias(psAlias: string): Promise<any> {
+    private queryAlias(psAlias: string): Promise<any> {
         return new Promise((resolve, reject) => {
             axios.get(this.playerAliasesUrl + "/" + psAlias)
-                .then((response) => {
+                .then((response: { data: { player_id: string; }; }) => {
                     logger.info(`Player Alias ${psAlias} found!`);
                     resolve(response.data.player_id);
                 })
-                .catch((error) => {
+                .catch((error: { response: { status: number; data: JSON; }; }) => {
                     if (error.response.status === 404) {
                         logger.info(`Player Alias ${psAlias} NOT found.`);
                         resolve(null);
                     } else {
-                        logger.error(`FATAL: ${JSON.stringify(error.response.data)}`);
+                        logger.error(`FATAL on findPlayerIdByAlias: ${JSON.stringify(error.response.data)}`);
                         reject(error);
                     }
+                });
+        });
+    }
+
+    private queryEntrant(entrant: { player_id: string; tournament_id: string }) {
+        return new Promise((resolve, reject) => {
+            axios.get(`${this.entrantPlayersUrl}?player_id=${entrant.player_id}&tournament_id=${entrant.tournament_id}`)
+                .then((response: { data : { id: string; }; }) => {
+                    resolve(response.data.id);
+                })
+            .catch((error: { response: { status: number; data: JSON; }; }) => {
+                logger.error(`FATAL on queryEntrant: ${JSON.stringify(error.response.data)}`);
+                reject(error);
+            })
+        });
+    }
+
+    private queryTournament(): Promise<any> {
+        return new Promise((resolve, reject) => {
+            axios.get(`${this.tournamentsUrl}?name=${this.tournament.name}&season=${this.tournament.season}`)
+                .then((response)  => {
+                    this.tournament.id = response.data[0].id;
+                    resolve(response.data.id);
+                })
+                .catch((error: { response: { status: number; data: JSON; }; }) => {
+                    logger.error(`FATAL on queryTournament: ${JSON.stringify(error.response.data)}`);
+                    reject(error);
                 });
         });
     }
@@ -193,12 +275,12 @@ async function loadCsv(csvFile: PathLike): Promise<any[]> {
         const array: any[] = [];
         fs.createReadStream(csvFile)
             .pipe(csv())
-            .on("data", (data) => array.push(data))
+            .on("data", (data: string) => array.push(data))
             .on("end", () => {
                 logger.info(`Init successful on ${csvFile.toString()}.`);
                 resolve(array);
             })
-            .on("error", (error) => {
+            .on("error", (error: Error) => {
                 logger.error("Error reading " + csvFile.toString(), error);
                 reject(error);
             });

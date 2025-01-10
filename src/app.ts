@@ -1,6 +1,6 @@
 import Transformers from "./transformers";
 import axios from "axios";
-import { Logger} from "log4js";
+import { Logger } from "log4js";
 import * as dotenv from "dotenv";
 import * as log4js from "log4js";
 
