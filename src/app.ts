@@ -33,14 +33,14 @@ async function app() {
         logger.info("Processing players...");
         await parser.transformPlayer();
     } catch (error) {
-        logger.error('FATAL: Player CSV Failed:\n', error);
+        logger.error('FATAL: Initialising players failed:\n', error);
     }
     try {
         logger.info("Processing tournament...");
 
         await parser.transformTournament();
     } catch (error) {
-        console.error('FATAL: Tournament CSV Failed:\n', error);
+        console.error('FATAL: Initialising tournament failed:\n', error);
     }
     try {
         await parser.setEntrants();
@@ -51,17 +51,19 @@ async function app() {
     try {
         await parser.transformRound();
     } catch (error) {
-        console.error('FATAL: RoundCsv Failed:\n', error);
+        console.error('FATAL: Initialising rounds failed:\n', error);
     }
     try {
         await parser.transformBye();
     } catch (error) {
-        console.error('FATAL: Bye CSV Failed:\n', error);
+        console.error('FATAL: Initialising byes failed:\n', error);
     }
     try {
         await parser.transformPairing();
     } catch (error) {
-        console.error('FATAL: Pairing CSV Failed:\n', error);
+        console.error('FATAL: Initialising pairings & replays failed:\n', error);
+    } finally {
+        console.log("Exiting...");
     }
 }
 
