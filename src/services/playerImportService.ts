@@ -18,7 +18,7 @@ class PlayerImportService {
         for (const record of records) {
             const cleanPsUser: string = cleanPsUsername(record.showdown_user).toLowerCase();
             if (!!record.discord_user) validateDiscordUsername(record.discord_user);
-            const existingPlayer: Player | null =  await PlayerRepository.getPlayer(cleanPsUser);
+            const existingPlayer: Player | null =  await PlayerRepository.findPlayer(cleanPsUser);
             if (!!existingPlayer) {
                 players.add(existingPlayer);
                 logger.info(`Alias ${cleanPsUser} already exists, skipping`);

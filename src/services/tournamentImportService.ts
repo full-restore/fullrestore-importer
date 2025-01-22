@@ -5,6 +5,7 @@ import PlayerRepository from "../repositories/playerRepository";
 import TournamentRepository from "../repositories/tournamentRepository";
 import {SheetTournament, Tournament, TournamentDto} from "../models/tournament";
 import {Player} from "../models/player";
+import {makeEmptyFieldsNull} from "../helpers";
 
 class TournamentImportService {
 
@@ -16,13 +17,14 @@ class TournamentImportService {
         }
         const tournament: TournamentDto = tournamentData[0];
         if (!!tournament.individual_winner) {
-            const winner: Player = await PlayerRepository.getPlayer(tournament.individual_winner);
-            tournament.individual_winner = winner.spreadsheetAlias.psAlias;
+            const winner: Player = await PlayerRepository.findPlayer(tournament.individual_winner);
+            tournament.individual_winner = winner.id;
         } else {
             logger.warn(`WARNING: tournament winner not matched to a player ID`);
         }
         logger.info("Processing format...");
         await FormatRepository.create(tournament.format);
+        makeEmptyFieldsNull(tournament);
         return await TournamentRepository.create({
             ...tournament
         });

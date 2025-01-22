@@ -4,13 +4,15 @@ import {Round, RoundDto, Tournament} from "../models/tournament";
 
 class RoundRepository {
 
+    private static fillerTimestamp: string = "1970-01-01T00:00:00.000Z";
+
     static async create(reqTournament: Tournament, reqRoundNumber: number, reqName?: string, reqDeadline?: string): Promise<Round> {
         try {
             const roundDto: RoundDto = {
                 tournament_id: reqTournament.id,
                 round: reqRoundNumber,
                 name: reqName,
-                deadline: reqDeadline
+                deadline: this.fillerTimestamp,
             }
             const response: AxiosResponse = await axios.post(roundsUrl, roundDto);
             const { id, tournament_id, round, name, deadline } = response.data;

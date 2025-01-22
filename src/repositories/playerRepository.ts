@@ -69,7 +69,7 @@ class PlayerRepository {
         }
     }
 
-    static async getPlayer(alias: string): Promise<Player> {
+    static async findPlayer(alias: string): Promise<Player | null> {
         try {
             const response: AxiosResponse = await axios.get(`${playerAliasesUrl}/${alias}`);
             const { ps_user, discord_user, discord_id } = response.data.Player;
@@ -84,8 +84,21 @@ class PlayerRepository {
                 }
             };
         } catch (error) {
-            logger.error(`FATAL on Round get: ${JSON.stringify(error.response?.data)}`);
-            throw new Error(error.message);
+            if (error instanceof AxiosError) {
+                switch (error.response?.status) {
+                    case 404:
+                        logger.info(`Player '${alias} not found`);
+                        return null;
+                    default:
+                        const msg: string = `FATAL on findPlayer: ${JSON.stringify(error.response?.data)}`
+                        logger.error(msg);
+                        throw (error);
+                }
+            } else {
+                logger.error(`FATAL on findPlayer: ${error.message}`);
+                throw new Error(error.message);
+            }
+
         }
     }
 

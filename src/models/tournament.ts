@@ -14,7 +14,7 @@ export type TournamentDto = {
     name: string;
     season: number;
     format: string;
-    current_round?: string;
+    current_round?: number;
     prize_pool?: number;
     individual_winner?: string;
     team_tour: boolean;
@@ -39,7 +39,7 @@ export type RoundDto = {
     tournament_id: string;
     round: number;
     name?: string;
-    deadline?: string;
+    deadline: string;
 }
 
 export interface Round {

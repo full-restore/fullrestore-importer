@@ -29,7 +29,7 @@ class PairingRepository {
         try {
             const response: AxiosResponse = await axios.post(pairingsUrl, pairingDto);
             const { id, round_id, entrant1_id, entrant2_id, time_scheduled, time_completed, winner_id } = response.data;
-            logger.info(`Pairing ${response.data.Entrant1.Player.ps_user} vs ${response.data.Entrant2.Player.ps_user} created with UUID ${response.data.id}`);
+            logger.info(`Pairing ${playerAlias1} vs ${playerAlias2} created with UUID ${response.data.id}`);
             return {
                 id: id,
                 round: round,
@@ -44,8 +44,9 @@ class PairingRepository {
                 switch (error.response?.status) {
                     case 409:
                         const existingPairing: Pairing | null = await this.getPairing(
-                            round.id,
-                            playerAlias1,
+                            round,
+                            entrantPlayer1,
+                            entrantPlayer2,
                         );
                         if (!!existingPairing
                             && (existingPairing.round.id === round.id)
@@ -76,10 +77,20 @@ class PairingRepository {
         }
     }
 
-    static async getPairing(round_id: string, player: string): Promise<Pairing | null> {
+    static async getPairing(round: Round, player1: EntrantPlayer, player2: EntrantPlayer): Promise<Pairing | null> {
         try {
-            const response: AxiosResponse = await axios.get(`${pairingsUrl}?round_id=${round_id}&player=${player}`);
-            return response.data[0];
+            const response: AxiosResponse = await axios.get(`${pairingsUrl}?round_id=${round.id}&player=${player1.player.spreadsheetAlias.psAlias}`);
+            const { id, round_id, entrant1_id, entrant2_id, time_scheduled, time_completed, winner_id } = response.data[0];
+            const winner = player1.id === winner_id ? player1 : player2;
+            return {
+                id: id,
+                round: round,
+                entrant1: player1,
+                entrant2: player2,
+                winner: winner,
+                scheduledAt: time_scheduled,
+                completedAt: time_completed,
+            };
         } catch (error) {
             logger.error(`FATAL on getPairing: ${JSON.stringify(error.response?.data)}`);
             throw new Error(error.message);

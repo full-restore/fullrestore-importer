@@ -26,7 +26,7 @@ log4js.configure({
     categories: {
         default: {
             appenders: ['console', 'app'],
-            level: process.env.LOG4JS_LEVEL || 'warning'
+            level: process.env.LOG4JS_LEVEL || 'WARN'
         }
     }
 });
