@@ -1,10 +1,9 @@
-import {Format} from "log4js";
 import axios, {AxiosError, AxiosResponse} from "axios";
 import {formatsUrl, logger} from "../app";
 
 class FormatRepository {
 
-    static async create(format: string): Promise<Format> {
+    static async create(format: string): Promise<string | undefined> {
         try {
             const response: AxiosResponse = await axios.post(formatsUrl, {format: format});
             logger.info(`Format '${format}' not found; created successfully`);
@@ -14,7 +13,7 @@ class FormatRepository {
                 switch (error.response?.status) {
                     case 409:
                         logger.info(`'${format}' exists. Continuing...`);
-                        break;
+                        return undefined;
                     default:
                         logger.error(`FATAL on creating Format: ${JSON.stringify(error.response?.data)}`);
                         throw error;

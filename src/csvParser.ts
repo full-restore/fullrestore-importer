@@ -2,22 +2,29 @@ import { PathLike } from "node:fs";
 import fs from "node:fs";
 import csv from "csv-parser";
 import {logger} from "./app";
+import {SheetData} from "./models/import";
+import {makeEmptyFieldsNull} from "./helpers";
 
 class csvParser {
     async load(csvFile: PathLike): Promise<any[]> {
         return new Promise((resolve, reject) => {
-            const array: any[] = [];
+            const rows: SheetData[] = [];
             fs.createReadStream(csvFile)
                 .pipe(csv())
-                .on("data", (data: string) => array.push(data))
+                .on("data", (data: SheetData) => {
+                    rows.push(data);
+                })
                 .on("end", () => {
                     logger.info(`Init successful on ${csvFile.toString()}.`);
-                    resolve(array);
+                    resolve(rows);
                 })
                 .on("error", (error: Error) => {
                     logger.error("Error reading " + csvFile.toString(), error);
                     reject(error);
                 });
+            for (const row in rows) {
+                makeEmptyFieldsNull(row);
+            }
         });
     }
 }

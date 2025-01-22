@@ -1,53 +1,82 @@
 import {logger, pairingsUrl, replaysUrl} from "../app";
 import axios, {AxiosError, AxiosResponse} from "axios";
-import {cleanPsUsername} from "../helpers";
-import {PairingDto, PairingImport, ReplayDto, StoredPairing, StoredReplay} from "../states";
+import {Pairing, PairingDto, Replay, ReplayDto} from "../models/pairing";
+import {EntrantPlayer} from "../models/player";
+import {Round} from "../models/tournament";
 
 class PairingRepository {
 
-    static async createPairing(pairing: PairingDto, pairingImport: PairingImport): Promise<StoredPairing> {
+    private static fillerTimestamp: string = "1970-01-01T00:00:00.000Z";
+
+    static async createPairing(
+        round: Round,
+        entrantPlayer1: EntrantPlayer,
+        entrantPlayer2: EntrantPlayer,
+        winner?: EntrantPlayer
+    ): Promise<Pairing> {
         logger.info(`INFO: attempting to send Pairing DTO`);
+        const playerAlias1: string = entrantPlayer1.player.spreadsheetAlias.psAlias;
+        const playerAlias2: string = entrantPlayer2.player.spreadsheetAlias.psAlias;
+        const winnerAlias: string | undefined = winner?.player.spreadsheetAlias.psAlias;
+        const pairingDto: PairingDto = {
+            round_id: round.id,
+            entrant1_id: entrantPlayer1.id,
+            entrant2_id: entrantPlayer2.id,
+            time_scheduled: this.fillerTimestamp,
+            time_completed: this.fillerTimestamp,
+            winner_id: winner?.id,
+        }
         try {
-            const response: AxiosResponse = await axios.post(pairingsUrl, pairing);
+            const response: AxiosResponse = await axios.post(pairingsUrl, pairingDto);
+            const { id, round_id, entrant1_id, entrant2_id, time_scheduled, time_completed, winner_id } = response.data;
             logger.info(`Pairing ${response.data.Entrant1.Player.ps_user} vs ${response.data.Entrant2.Player.ps_user} created with UUID ${response.data.id}`);
-            return response.data;
+            return {
+                id: id,
+                round: round,
+                entrant1: entrantPlayer1,
+                entrant2: entrantPlayer2,
+                winner: winner,
+                scheduledAt: time_scheduled,
+                completedAt: time_completed,
+            };
         } catch (error) {
             if (error instanceof AxiosError) {
-                switch (error.response.status) {
+                switch (error.response?.status) {
                     case 409:
-                        const existingPairing: StoredPairing = await this.getPairing(
-                            pairing.round_id,
-                            cleanPsUsername(pairingImport.player1.toLowerCase())
+                        const existingPairing: Pairing | null = await this.getPairing(
+                            round.id,
+                            playerAlias1,
                         );
-                        if ((existingPairing.round_id === pairing.round_id)
-                            && (existingPairing.entrant1_id === pairing.entrant1_id)
-                            && (existingPairing.entrant2_id === pairing.entrant2_id)
-                            && (existingPairing.winner_id === pairing.winner_id)
+                        if (!!existingPairing
+                            && (existingPairing.round.id === round.id)
+                            && (existingPairing.entrant1.id === entrantPlayer1.id)
+                            && (existingPairing.entrant2.id === entrantPlayer2.id)
+                            && (existingPairing.winner?.id === winner?.id)
                         ) {
-                            logger.warn(`Pairing ${pairing.entrant1_id} vs ${pairing.entrant2_id} exists on round ${pairingImport.round}`);
+                            logger.warn(`Pairing ${playerAlias1} vs ${playerAlias2} exists on round ${round.roundNumber}`);
                             logger.info(`Pairing UUID is ${JSON.stringify(existingPairing.id)}`);
                             return existingPairing;
                         } else if (existingPairing) {
                             await this.deletePairing(existingPairing.id);
-                            logger.error(`FATAL: ${pairingImport.player1} vs ${pairingImport.player2} conflicts with another pairing in round ${pairingImport.round}`);
+                            logger.error(`FATAL: ${playerAlias1} vs ${playerAlias2} conflicts with another pairing in round ${round.roundNumber}`);
                             logger.error(`The conflict pairing and its associated replays have been removed from the server`);
                             throw (error);
                         } else {
-                            logger.error(`FATAL: unrecoverable conflict on createPairing '${pairingImport.player1}' vs '${pairingImport.player2}': ${JSON.stringify(error)}`);
+                            logger.error(`FATAL: unrecoverable conflict on createPairing '${playerAlias1}' vs '${playerAlias2}': ${JSON.stringify(error)}`);
                             throw (error);
                         }
                     default:
-                        logger.error(`FATAL on creating pairing '${pairingImport.player1}' vs '${pairingImport.player2}': ${error.message}`);
+                        logger.error(`FATAL on creating pairing '${playerAlias1}' vs '${playerAlias2}': ${error.message}`);
                         throw (error);
                 }
             } else {
-                logger.error(`FATAL on creating pairing '${pairingImport.player1}' vs '${pairingImport.player2}': ${error.message}`);
+                logger.error(`FATAL on creating pairing '${playerAlias1}' vs '${playerAlias2}': ${error.message}`);
                 throw new Error(error.message);
             }
         }
     }
 
-    static async getPairing(round_id: string, player: string): Promise<StoredPairing | null> {
+    static async getPairing(round_id: string, player: string): Promise<Pairing | null> {
         try {
             const response: AxiosResponse = await axios.get(`${pairingsUrl}?round_id=${round_id}&player=${player}`);
             return response.data[0];
@@ -67,30 +96,35 @@ class PairingRepository {
         }
     }
 
-    static async createReplay(pairing_id: string, url: string, match_number: number): Promise<StoredReplay> {
+    static async createReplay(pairing: Pairing, sheetUrl: string, sheetMatchNumber: number): Promise<Replay | undefined> {
         const replayDto: ReplayDto = {
-            pairing_id: pairing_id,
-            url: url,
-            match_number: match_number,
+            pairing_id: pairing.id,
+            url: sheetUrl,
+            match_number: sheetMatchNumber,
         }
         try {
             const response: AxiosResponse = await axios.post(replaysUrl, replayDto);
-            logger.info(`Replay created, URL is ${response.data.url}`);
-            return response.data;
+            const { url, pairing_id, match_number } = response.data;
+            logger.info(`Replay created, URL is ${url}`);
+            return {
+              pairing: pairing,
+              url: url,
+              matchNumber: match_number,
+            };
         } catch (error) {
             switch (error.status) {
                 case 409:
-                    const existingReplay: StoredReplay = await PairingRepository.getReplay(url);
-                    logger.debug(`Existing UUID: ${existingReplay.pairing_id},
-                        request UUID: ${pairing_id},
-                        existing match number: ${existingReplay.match_number},
-                        request match number: ${match_number}
+                    const existingReplay: Replay = await PairingRepository.getReplay(pairing, sheetUrl, sheetMatchNumber);
+                    logger.info(`Existing UUID: ${existingReplay.pairing.id},
+                        request UUID: ${pairing.id},
+                        existing match number: ${existingReplay.matchNumber},
+                        request match number: ${sheetMatchNumber}
                     `);
-                    if (existingReplay.pairing_id === pairing_id && existingReplay.match_number === match_number) {
-                        logger.info(`Replay already found, URL is ${url}`);
+                    if (existingReplay.pairing.id === pairing.id && existingReplay.matchNumber === sheetMatchNumber) {
+                        logger.info(`Replay already found, URL is ${sheetUrl}`);
                         break;
                     } else {
-                        logger.error(`FATAL: replay ${url} already exists with different parameters: ${JSON.stringify(error.response.data)}`);
+                        logger.error(`FATAL: replay ${sheetUrl} already exists with different parameters: ${JSON.stringify(error.response.data)}`);
                         throw (error);
                     }
                 default:
@@ -100,10 +134,15 @@ class PairingRepository {
         }
     }
 
-    static async getReplay(url: string): Promise<StoredReplay | null> {
+    static async getReplay(pairing: Pairing, sheetUrl: string, sheetMatchNumber?: number): Promise<Replay> {
         try {
-            const response: AxiosResponse = await axios.get(`${replaysUrl}?url=${url}`);
-            return response.data[0];
+            const response: AxiosResponse = await axios.get(`${replaysUrl}?url=${sheetUrl}`);
+            const { url, pairing_id, match_number } = response.data[0];
+            return {
+                pairing: pairing,
+                url: url,
+                matchNumber: match_number,
+            };
         } catch (error) {
             logger.error(`FATAL on getReplay: ${JSON.stringify(error.response?.data)}`);
             throw new Error(error.message);
@@ -111,5 +150,4 @@ class PairingRepository {
     }
 }
 
-const exportedClass = PairingRepository;
-export default exportedClass;
+export default PairingRepository;

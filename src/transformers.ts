@@ -64,7 +64,7 @@
 //         try {
 //             csvData = await loadCsv(playerCsv);
 //         } catch (error) {
-//             logger.error(`FATAL on Player CSV: ${JSON.stringify(error)}`);
+//             logger.error(`FATAL on PlayerModel CSV: ${JSON.stringify(error)}`);
 //             throw error;
 //         }
 //         for await (const record of csvData) {
@@ -88,7 +88,7 @@
 //
 //             await axios.post(this.playersUrl, record)
 //                 .then((response: { data: { id: string; }; }) => {
-//                     logger.info(`Player '${ps_user}' created with UUID ${response.data.id}`);
+//                     logger.info(`PlayerModel '${ps_user}' created with UUID ${response.data.id}`);
 //                     id = response.data.id;
 //                 })
 //                 .catch((error: { response: { status: number; data: JSON; }; }) => {
@@ -432,12 +432,12 @@
 //         return new Promise((resolve, reject) => {
 //             axios.get(this.playerAliasesUrl + "/" + psAlias)
 //                 .then((response: { data: { player_id: string; }; }) => {
-//                     logger.info(`Player Alias ${psAlias} found!`);
+//                     logger.info(`PlayerModel Alias ${psAlias} found!`);
 //                     resolve(response.data.player_id);
 //                 })
 //                 .catch((error: { response: { status: number; data: JSON; }; }) => {
 //                     if (error.response.status === 404) {
-//                         logger.info(`Player Alias ${psAlias} NOT found.`);
+//                         logger.info(`PlayerModel Alias ${psAlias} NOT found.`);
 //                         resolve(null);
 //                     } else {
 //                         logger.error(`FATAL on getExistingAlias: ${JSON.stringify(error.response?.data)}`);

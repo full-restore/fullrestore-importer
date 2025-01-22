@@ -1,28 +1,32 @@
-import axios, {AxiosError, AxiosResponse} from "axios";
+import axios, {AxiosResponse} from "axios";
 import {logger, roundByesUrl} from "../app";
-import {StoredRoundBye} from "../states";
+import {RoundBye} from "../models/pairing";
+import {EntrantPlayer} from "../models/player";
+import {Round} from "../models/tournament";
 
 class RoundByeRepository {
 
-    static async create(round_id: string, entrant_player_id: string): Promise<StoredRoundBye> {
-        const roundBye = { round_id, entrant_player_id };
+    static async create(round: Round, entrantPlayer: EntrantPlayer): Promise<RoundBye | undefined> {
         try {
-            const response: AxiosResponse = await axios.post(roundByesUrl, roundBye);
-            logger.info(`Bye created for entrant ${entrant_player_id} with UUID ${response.data.id}`);
-            return response.data;
+            const response: AxiosResponse = await axios.post(roundByesUrl, {
+                round_id: round.id,
+                entrant_player_id: entrantPlayer.id,
+            });
+            const { id, round_id, entrant_player_id } = response.data;
+            logger.info(`Bye created for entrant ${entrantPlayer.player.spreadsheetAlias.psAlias} with UUID ${id}`);
+            return {
+                id: id,
+                round: round,
+                entrantPlayer: entrantPlayer,
+            }
         } catch (error) {
-            if (error instanceof AxiosError) {
-                switch (error.status) {
-                    case 409:
-                        logger.warn(`WARNING: Bye already exists for ${entrant_player_id} in round ${round_id}`);
-                        break;
-                    default:
-                        logger.error(`FATAL on creating RoundBye: ${JSON.stringify(error.response?.data)}`);
-                        throw error;
-                }
-            } else {
-                logger.error(`FATAL on creating RoundBye: ${error.message}`);
-                throw new Error(error.message);
+            switch (error.status) {
+                case 409:
+                    logger.warn(`WARNING: Bye already exists for ${entrantPlayer.player.spreadsheetAlias.psAlias} in round ${round.roundNumber}`);
+                    return undefined;
+                default:
+                    logger.error(`FATAL on creating RoundBye: ${error.message}`);
+                    throw new Error(error.message);
             }
         }
     }

@@ -1,4 +1,3 @@
-import Transformers from "./transformers";
 import axios from "axios";
 import { Logger } from "log4js";
 import * as dotenv from "dotenv";
@@ -8,14 +7,9 @@ import TournamentImportService from "./services/tournamentImportService";
 import RoundImportService from "./services/roundImportService";
 import RoundByeImportService from "./services/roundByeImportService";
 import PairingImportService from "./services/pairingImportService";
-import {
-    StoredEntrantPlayer,
-    StoredPairing,
-    StoredPlayer,
-    StoredRound,
-    StoredRoundBye,
-    StoredTournament
-} from "./states";
+import {EntrantPlayer, Player} from "./models/player";
+import {Round, Tournament} from "./models/tournament";
+import {Pairing, RoundBye} from "./models/pairing";
 
 dotenv.config();
 axios.defaults.baseURL = process.env.API_URL || 'http://localhost:3000';
@@ -38,43 +32,34 @@ log4js.configure({
 });
 
 async function app() {
-    let players: Set<StoredPlayer> = new Set();
-    let tournament: StoredTournament;
-    let entrantPlayers: Set<StoredEntrantPlayer> = new Set();
-    let entrantPlayerIds: Map<string, string> = new Map();
-    let rounds: Set<StoredRound> = new Set();
-    let roundIds: Map<number, string> = new Map();
-    let roundByes: Set<StoredRoundBye> = new Set();
-    let pairings: Set<StoredPairing> = new Set();
+    let players: Set<Player> = new Set();
+    let tournament: Tournament;
+    let entrantPlayers: Set<EntrantPlayer> = new Set();
+    let rounds: Set<Round> = new Set();
+    let roundByes: Set<RoundBye> = new Set();
+    let pairings: Set<Pairing> = new Set();
 
     logger.info("Connecting to " + axios.defaults.baseURL);
     // const parser = new Transformers(axios.defaults.baseURL);
     try {
+
         logger.info("Processing players...");
         players = await new PlayerImportService().importPlayers(csvPrefix + "player.csv");
 
         logger.info("Processing tournament...");
         tournament = await new TournamentImportService().importTournament(csvPrefix + "tournament.csv");
 
+        logger.info("Processing rounds...");
+        rounds = await new RoundImportService().importRounds(csvPrefix + "round.csv", tournament);
+
         logger.info("Processing players as entrants...");
         entrantPlayers = await new PlayerImportService().importEntrantPlayers(players, tournament);
-        entrantPlayers.forEach(
-            entrant => {
-                entrantPlayerIds.set(entrant.Player.PlayerAlias.ps_alias, entrant.id);
-            }
-        );
-
-        logger.info("Processing rounds...");
-        rounds = await new RoundImportService().importRounds(csvPrefix + "round.csv", tournament.id);
-        rounds.forEach(round => {
-            roundIds.set(round.round, round.id);
-        });
 
         logger.info("Processing byes...");
-        roundByes = await new RoundByeImportService().importByes(csvPrefix + "bye.csv", roundIds, entrantPlayerIds);
+        roundByes = await new RoundByeImportService().importByes(csvPrefix + "bye.csv", rounds, entrantPlayers);
 
         logger.info("Processing pairings and replays...");
-        pairings = await new PairingImportService().importPairings(csvPrefix + "pairing.csv", roundIds, entrantPlayerIds);
+        pairings = await new PairingImportService().importPairings(csvPrefix + "pairing.csv", rounds, entrantPlayers);
 
     } catch (error) {
         logger.error('FATAL: import failed:\n', error);

@@ -1,23 +1,34 @@
 import RoundByeRepository from "../repositories/roundByeRepository";
 import CsvParser from "../csvParser";
 import {logger} from "../app";
-import {RoundByeImport, StoredRoundBye} from "../states.ts";
+import {Round} from "../models/tournament";
+import {EntrantPlayer} from "../models/player";
+import {RoundBye, SheetBye} from "../models/pairing";
 
 class RoundByeImportService {
 
-    async importByes(csvPath: string, rounds: Map<number, string>, entrantPlayers: Map<string, string>): Promise<Set<StoredRoundBye>> {
-        const records: RoundByeImport[] = await new CsvParser().load(csvPath);
-        const roundByes: Set<StoredRoundBye> = new Set();
+    async importByes(csvPath: string, rounds: Set<Round>, entrantPlayers: Set<EntrantPlayer>): Promise<Set<RoundBye>> {
+        const records: SheetBye[] = await new CsvParser().load(csvPath);
+        const roundByes: Set<RoundBye> = new Set();
         for (const record of records) {
-            const round_id: string = rounds.get(+record.round);
-            const entrant_player_id: string = entrantPlayers.get(record.player);
-            const response: StoredRoundBye = await RoundByeRepository.create(round_id, entrant_player_id);
+            const round: Round | undefined = Array.from(rounds).find(round => +record.round === round.roundNumber);
+            if (!round) {
+                const msg: string = `FATAL: invalid value provided for tournament rounds as ${record.round}`;
+                logger.error(msg);
+                throw new Error(msg);
+            }
+            const entrantPlayer: EntrantPlayer | undefined = Array.from(entrantPlayers).find(entrant => entrant.player.spreadsheetAlias.psAlias);
+            if (!entrantPlayer) {
+                const msg = `FATAL: Player '${record.player}' not identifiable`;
+                logger.error(msg);
+                throw new Error(msg)
+            }
+            const response: RoundBye | undefined = await RoundByeRepository.create(round, entrantPlayer);
             if (!!response) {
                 roundByes.add(response);
                 logger.info(`Bye added with UUID ${response.id}`);
             }
         }
-
         return roundByes;
     }
 }

@@ -1,14 +1,25 @@
 import { playersUrl, playerAliasesUrl, entrantPlayersUrl, logger } from "../app";
 import axios, { AxiosError, AxiosResponse } from "axios";
-import {PlayerDto, StoredEntrantPlayer, StoredPlayer, StoredPlayerAlias} from "../states";
+import {PlayerDto, Player, EntrantPlayer} from "../models/player";
+import {Tournament} from "../models/tournament";
+import {cleanPsUsername} from "../helpers";
 
 class PlayerRepository {
 
-    static async createPlayer(player: PlayerDto): Promise<StoredPlayer> {
+    static async createPlayer(player: PlayerDto): Promise<Player> {
         try {
-            const response: AxiosResponse = await axios.post(playersUrl, player);
+            const response: AxiosResponse = await axios.post(playersUrl, {
+                ps_user: player.ps_user,
+                discord_user: player.discord_user,
+                discord_id: player.discord_id,
+            });
             logger.info(`Player '${player.ps_user}' created with UUID ${response.data.id}`);
-            return response.data;
+            return {
+                ...response.data,
+                spreadsheetAlias: {
+                    psAlias: cleanPsUsername(player.ps_user).toLowerCase()
+                }
+            }
         } catch (error) {
             if (error instanceof AxiosError) {
                 switch (error.status) {
@@ -30,17 +41,26 @@ class PlayerRepository {
         }
     }
 
-    static async createEntrantPlayer(player_id: string, tournament_id: string): Promise<StoredEntrantPlayer> {
+    static async createEntrantPlayer(player: Player, tournament: Tournament): Promise<EntrantPlayer> {
         try {
             const response: AxiosResponse = await axios.post(entrantPlayersUrl, {
-                player_id: player_id,
-                tournament_id: tournament_id
+                player_id: player.id,
+                tournament_id: tournament.id
             });
-            return response.data;
+            const { id, entrant_team_id, active, max_round, seed } = response.data;
+            return {
+                id: id,
+                player: player,
+                tournament: tournament,
+                entrantTeam: entrant_team_id,
+                active: active,
+                maxRound: max_round,
+                seed: seed
+            };
         } catch (error) {
             switch (error.status) {
                 case 409:
-                    logger.warn(`WARNING: player UUID ${player_id} already has entrant record`);
+                    logger.warn(`WARNING: player '${player.spreadsheetAlias.psAlias}' already has entrant record`);
                     throw (error);
                 default:
                     logger.error(`FATAL on creating entrant player: ${error.message}`);
@@ -49,25 +69,39 @@ class PlayerRepository {
         }
     }
 
-    static async getAlias(alias: string): Promise<StoredPlayerAlias | null> {
+    static async getPlayer(alias: string): Promise<Player> {
         try {
             const response: AxiosResponse = await axios.get(`${playerAliasesUrl}/${alias}`);
-            return response.data;
+            const { ps_user, discord_user, discord_id } = response.data.Player;
+            const { player_id, ps_alias } = response.data;
+            return {
+                id: player_id,
+                psUser: ps_user,
+                discordUser: discord_user,
+                discordId: discord_id,
+                spreadsheetAlias: {
+                    psAlias: ps_alias,
+                }
+            };
         } catch (error) {
-            switch (error.status) {
-                case 404:
-                    return null;
-                default:
-                    logger.error(`FATAL: Error ${error.status} on playerAliasesUrl`);
-                    throw new Error(error.message);
-            }
+            logger.error(`FATAL on Round get: ${JSON.stringify(error.response?.data)}`);
+            throw new Error(error.message);
         }
     }
 
-    static async getEntrantPlayer(player_id: string, tournament_id: string): Promise<StoredEntrantPlayer | null> {
+    static async getEntrantPlayer(player: Player, tournament: Tournament): Promise<EntrantPlayer> {
         try {
-            const response: AxiosResponse = await axios.get(`${entrantPlayersUrl}?player_id=${player_id}&tournament_id=${tournament_id}`);
-            return response.data[0];
+            const response: AxiosResponse = await axios.get(`${entrantPlayersUrl}?player_id=${player.id}&tournament_id=${tournament.id}`);
+            const { id, entrant_team_id, active, max_round, seed } = response.data[0];
+            return {
+                id: id,
+                tournament: tournament,
+                player: player,
+                entrantTeam: entrant_team_id,
+                active: active,
+                maxRound: max_round,
+                seed: seed,
+            }
         } catch (error) {
             logger.error(`FATAL on getEntrantPlayer: ${JSON.stringify(error.response?.data)}`);
             throw new Error(error.message);
