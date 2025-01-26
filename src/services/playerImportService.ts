@@ -6,8 +6,8 @@ import {
     EntrantPlayer,
     Player,
     SheetPlayer,
-} from "../models/player";
-import {Tournament} from "../models/tournament";
+} from "../interfaces/player";
+import {Tournament} from "../interfaces/tournament";
 
 class PlayerImportService {
 

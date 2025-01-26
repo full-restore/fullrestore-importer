@@ -1,7 +1,7 @@
 import { playersUrl, playerAliasesUrl, entrantPlayersUrl, logger } from "../app";
 import axios, { AxiosError, AxiosResponse } from "axios";
-import {PlayerDto, Player, EntrantPlayer} from "../models/player";
-import {Tournament} from "../models/tournament";
+import {PlayerDto, Player, EntrantPlayer} from "../interfaces/player";
+import {Tournament} from "../interfaces/tournament";
 import {cleanPsUsername} from "../helpers";
 
 class PlayerRepository {

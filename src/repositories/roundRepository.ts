@@ -1,6 +1,6 @@
 import axios, {AxiosError, AxiosResponse} from "axios";
 import {logger, roundsUrl} from "../app";
-import {Round, RoundDto, Tournament} from "../models/tournament";
+import {Round, RoundDto, Tournament} from "../interfaces/tournament";
 
 class RoundRepository {
 

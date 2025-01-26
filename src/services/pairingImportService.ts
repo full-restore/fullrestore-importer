@@ -2,9 +2,9 @@ import CsvParser from "../csvParser";
 import {cleanPsUsername} from "../helpers";
 import {logger} from "../app";
 import PairingRepository from "../repositories/pairingRepository";
-import {Round} from "../models/tournament";
-import {EntrantPlayer} from "../models/player";
-import {Pairing, Replay, SheetPairing} from "../models/pairing";
+import {Round} from "../interfaces/tournament";
+import {EntrantPlayer} from "../interfaces/player";
+import {Pairing, Replay, SheetPairing} from "../interfaces/pairing";
 
 class PairingImportService {
 

@@ -7,9 +7,9 @@ import TournamentImportService from "./services/tournamentImportService";
 import RoundImportService from "./services/roundImportService";
 import RoundByeImportService from "./services/roundByeImportService";
 import PairingImportService from "./services/pairingImportService";
-import {EntrantPlayer, Player} from "./models/player";
-import {Round, Tournament} from "./models/tournament";
-import {Pairing, RoundBye} from "./models/pairing";
+import {EntrantPlayer, Player} from "./interfaces/player";
+import {Round, Tournament} from "./interfaces/tournament";
+import {Pairing, RoundBye} from "./interfaces/pairing";
 
 dotenv.config();
 axios.defaults.baseURL = process.env.API_URL || 'http://localhost:3000';

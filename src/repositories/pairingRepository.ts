@@ -1,8 +1,8 @@
 import {logger, pairingsUrl, replaysUrl} from "../app";
 import axios, {AxiosError, AxiosResponse} from "axios";
-import {Pairing, PairingDto, Replay, ReplayDto} from "../models/pairing";
-import {EntrantPlayer} from "../models/player";
-import {Round} from "../models/tournament";
+import {Pairing, PairingDto, Replay, ReplayDto} from "../interfaces/pairing";
+import {EntrantPlayer} from "../interfaces/player";
+import {Round} from "../interfaces/tournament";
 
 class PairingRepository {
 

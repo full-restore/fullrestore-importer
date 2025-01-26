@@ -3,8 +3,8 @@ import {logger} from "../app";
 import FormatRepository from "../repositories/formatRepository";
 import PlayerRepository from "../repositories/playerRepository";
 import TournamentRepository from "../repositories/tournamentRepository";
-import {SheetTournament, Tournament, TournamentDto} from "../models/tournament";
-import {Player} from "../models/player";
+import {SheetTournament, Tournament, TournamentDto} from "../interfaces/tournament";
+import {Player} from "../interfaces/player";
 import {makeEmptyFieldsNull} from "../helpers";
 
 class TournamentImportService {

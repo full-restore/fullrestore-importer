@@ -1,8 +1,8 @@
 import axios, {AxiosResponse} from "axios";
 import {logger, roundByesUrl} from "../app";
-import {RoundBye} from "../models/pairing";
-import {EntrantPlayer} from "../models/player";
-import {Round} from "../models/tournament";
+import {RoundBye} from "../interfaces/pairing";
+import {EntrantPlayer} from "../interfaces/player";
+import {Round} from "../interfaces/tournament";
 
 class RoundByeRepository {
 

@@ -2,7 +2,7 @@ import { PathLike } from "node:fs";
 import fs from "node:fs";
 import csv from "csv-parser";
 import {logger} from "./app";
-import {SheetData} from "./models/import";
+import {SheetData} from "./interfaces/import";
 import {makeEmptyFieldsNull} from "./helpers";
 
 class csvParser {

@@ -1,6 +1,6 @@
 import RoundRepository from "../repositories/roundRepository";
 import CsvParser from "../csvParser";
-import {Round, Tournament} from "../models/tournament";
+import {Round, Tournament} from "../interfaces/tournament";
 
 class RoundImportService {
 

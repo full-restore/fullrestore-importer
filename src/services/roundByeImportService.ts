@@ -1,9 +1,9 @@
 import RoundByeRepository from "../repositories/roundByeRepository";
 import CsvParser from "../csvParser";
 import {logger} from "../app";
-import {Round} from "../models/tournament";
-import {EntrantPlayer} from "../models/player";
-import {RoundBye, SheetBye} from "../models/pairing";
+import {Round} from "../interfaces/tournament";
+import {EntrantPlayer} from "../interfaces/player";
+import {RoundBye, SheetBye} from "../interfaces/pairing";
 
 class RoundByeImportService {
 
