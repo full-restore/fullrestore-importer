@@ -1,4 +1,4 @@
-import {SheetRound, SheetTournament, Tournament} from "./tournament";
+import {SheetRound, SheetTournament} from "./tournament";
 import {SheetPlayer} from "./player";
 import {SheetBye, SheetPairing} from "./pairing";
 
