@@ -1,7 +1,7 @@
 import axios from "axios";
 import * as dotenv from "dotenv";
 import * as log4js from "log4js";
-import * as frs from "@fullrestore/fullrestore-service"
+import * as frs from "@fullrestore/service"
 dotenv.config();
 axios.defaults.baseURL = process.env.API_URL || 'http://localhost:3000';
 axios.defaults.headers.common['Authorization'] = `Bearer ${process.env.API_TOKEN}`;
@@ -24,12 +24,12 @@ log4js.configure({
 
 async function app() {
     const config = frs.createConfig( { baseUrl: axios.defaults.baseURL, token: process.env.API_TOKEN } );
-    let players: Set<frs.Player> = new Set();
-    let tournament: frs.Tournament;
-    let entrantPlayers: Set<frs.EntrantPlayer> = new Set();
-    let rounds: Set<frs.Round> = new Set();
-    let roundByes: Set<frs.RoundBye> = new Set();
-    let pairings: Set<frs.Pairing> = new Set();
+    let players: Set<frs.PlayerEntity> = new Set();
+    let tournament: frs.TournamentEntity;
+    let entrantPlayers: Set<frs.EntrantPlayerEntity> = new Set();
+    let rounds: Set<frs.RoundEntity> = new Set();
+    let roundByes: Set<frs.RoundByeEntity> = new Set();
+    let pairings: Set<frs.PairingEntity> = new Set();
 
     logger.info("Connecting to " + axios.defaults.baseURL);
     try {

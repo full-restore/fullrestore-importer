@@ -13,7 +13,7 @@
   "type": "commonjs",
   "description": "",
   "dependencies": {
-    "@fullrestore/fullrestore-service": "^0.1.0",
+    "@fullrestore/service": "^0.4.0",
     "axios": "^1.7.9",
     "csv-parser": "^3.1.0",
     "dotenv": "^16.4.7",
