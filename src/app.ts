@@ -23,7 +23,7 @@ log4js.configure({
 });
 
 async function app() {
-    const config = frs.createConfig( { baseUrl: axios.defaults.baseURL, token: process.env.API_TOKEN } );
+    const config = frs.createConfig( { baseUrl: axios.defaults.baseURL, apiKey: process.env.API_KEY } );
     let players: Set<frs.PlayerEntity> = new Set();
     let tournament: frs.TournamentEntity;
     let entrantPlayers: Set<frs.EntrantPlayerEntity> = new Set();
