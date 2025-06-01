@@ -13,9 +13,15 @@ log4js.configure({
     appenders: {
         console: { type: 'console' },
         app: { type: 'file', filename: `./logs/importer-${date.getFullYear()}-${date.getMonth()+1}-${date.getDate()} ${date.getHours()}:${date.getMinutes()}:${date.getSeconds()}.log`},
+        api: { type: 'file', filename: `./logs/importer-${date.getFullYear()}-${date.getMonth()+1}-${date.getDate()} ${date.getHours()}:${date.getMinutes()}:${date.getSeconds()}.log`},
+
     },
     categories: {
         default: {
+            appenders: ['console', 'app'],
+            level: process.env.LOG4JS_LEVEL || 'ERR'
+        },
+        api: {
             appenders: ['console', 'app'],
             level: process.env.LOG4JS_LEVEL || 'ERR'
         }
@@ -49,7 +55,7 @@ async function app() {
         logger.info("Processing byes...");
         roundByes = await new frs.RoundByeImportService(config, logger).importByes(csvPrefix + "bye.csv", rounds, entrantPlayers);
 
-        logger.info("Processing pairings and replays...");
+        logger.info("Processing pairings, replays & content...");
         pairings = await new frs.PairingImportService(config, logger).importPairings(csvPrefix + "pairing.csv", rounds, entrantPlayers);
 
     } catch (error) {
