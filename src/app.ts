@@ -34,8 +34,8 @@ async function app() {
     let tournament: frs.TournamentEntity;
     let entrantPlayers: Set<frs.EntrantPlayerEntity> = new Set();
     let rounds: Set<frs.RoundEntity> = new Set();
-    // let roundByes: Set<frs.RoundByeEntity> = new Set();
-    // let pairings: Set<frs.PairingEntity> = new Set();
+    let roundByes: Set<frs.RoundByeEntity> = new Set();
+    let pairings: Set<frs.PairingEntity> = new Set();
 
     logger.info("Connecting to " + axios.defaults.baseURL);
     try {
@@ -53,10 +53,10 @@ async function app() {
         entrantPlayers = await new frs.PlayerImportService(config, logger).importEntrantPlayers(players, tournament);
 
         logger.info("Processing byes...");
-        await new frs.RoundByeImportService(config, logger).importByes(csvPrefix + "bye.csv", rounds, entrantPlayers);
+        roundByes = await new frs.RoundByeImportService(config, logger).importByes(csvPrefix + "bye.csv", rounds, entrantPlayers);
 
         logger.info("Processing pairings, replays & content...");
-        await new frs.PairingImportService(config, logger).importPairings(csvPrefix + "pairing.csv", rounds, entrantPlayers);
+        pairings = await new frs.PairingImportService(config, logger).importPairings(csvPrefix + "pairing.csv", rounds, entrantPlayers);
 
     } catch (error) {
         logger.error('FATAL: import failed:\n', error);
