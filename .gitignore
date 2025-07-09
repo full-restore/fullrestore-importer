@@ -4,4 +4,6 @@ node_modules
 *.csv
 **/*.log
 /dist/
+/archive/
+/imports/
 .npmrc
