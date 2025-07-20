@@ -12,7 +12,6 @@ axios.defaults.headers.common['x-api-key'] = process.env.API_KEY;
 export const logger = log4js.getLogger();
 
 const date = new Date();
-const csvPrefix = "Fullrestore Import Template - ";
 const importsBaseDir = "./imports";
 
 log4js.configure({
@@ -46,7 +45,7 @@ async function checkIfTournamentExists(slug: string): Promise<boolean> {
 async function importFromDirectory(slug: string): Promise<void> {
 
     logger.info(`Starting import for directory: ${slug}`);
-
+    const csvs = fs.readdirSync(importsBaseDir + "/" + slug);
 
     const config = frs.createConfig( { baseUrl: axios.defaults.baseURL, apiKey: process.env.API_KEY, logger: logger } );
     let players: Set<frs.PlayerEntity> = new Set();
@@ -60,22 +59,22 @@ async function importFromDirectory(slug: string): Promise<void> {
     try {
 
         logger.info("Processing players...");
-        players = await new frs.PlayerImportService(config, logger).importPlayers(`${importsBaseDir}/${slug}/${csvPrefix}` + "player.csv");
+        players = await new frs.PlayerImportService(config, logger).importPlayers(`${importsBaseDir}/${slug}/${<string>csvs.find(csv => csv.endsWith("player.csv"))}`);
 
         logger.info("Processing tournament...");
-        tournament = await new frs.TournamentImportService(config, logger).importTournament(`${importsBaseDir}/${slug}/${csvPrefix}` + "tournament.csv");
+        tournament = await new frs.TournamentImportService(config, logger).importTournament(`${importsBaseDir}/${slug}/${<string>csvs.find(csv => csv.endsWith("tournament.csv"))}`);
 
         logger.info("Processing rounds...");
-        rounds = await new frs.RoundImportService(config, logger).importRounds(`${importsBaseDir}/${slug}/${csvPrefix}` + "round.csv", tournament);
+        rounds = await new frs.RoundImportService(config, logger).importRounds(`${importsBaseDir}/${slug}/${<string>csvs.find(csv => csv.endsWith("round.csv"))}`, tournament);
 
         logger.info("Processing players as entrants...");
         entrantPlayers = await new frs.PlayerImportService(config, logger).importEntrantPlayers(players, tournament);
 
         logger.info("Processing byes...");
-        roundByes = await new frs.RoundByeImportService(config, logger).importByes(`${importsBaseDir}/${slug}/${csvPrefix}` + "bye.csv", rounds, entrantPlayers);
+        roundByes = await new frs.RoundByeImportService(config, logger).importByes(`${importsBaseDir}/${slug}/${<string>csvs.find(csv => csv.endsWith("bye.csv"))}`, rounds, entrantPlayers);
 
         logger.info("Processing pairings, replays & content...");
-        pairings = await new frs.PairingImportService(config, logger).importPairings(`${importsBaseDir}/${slug}/${csvPrefix}` + "pairing.csv", rounds, entrantPlayers);
+        pairings = await new frs.PairingImportService(config, logger).importPairings(`${importsBaseDir}/${slug}/${<string>csvs.find(csv => csv.endsWith("pairing.csv"))}`, rounds, entrantPlayers);
 
         logger.info("Pre-caching pairings...");
         try {
@@ -117,11 +116,11 @@ function getImportDirectories(): string[] {
 
 function validateRequiredFiles(dirPath: string): boolean {
     const requiredFiles = ['player.csv', 'tournament.csv', 'round.csv', 'bye.csv', 'pairing.csv'];
-    const csvPrefix = path.join(dirPath, "Fullrestore Import Template - ");
+    const csvs = fs.readdirSync(dirPath);
 
     for (const file of requiredFiles) {
-        if (!fs.existsSync(csvPrefix + file)) {
-            logger.warn(`Required file missing: ${csvPrefix + file}`);
+        if (!csvs.find(csv => csv.endsWith(file))) {
+            logger.warn(`Required file missing: ${file}`);
             return false;
         }
     }
