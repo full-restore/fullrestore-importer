@@ -91,8 +91,7 @@ async function importFromDirectory(slug: string): Promise<void> {
         }
 
     } catch (error) {
-        logger.error(`[${slug}] FATAL: import failed:
-`, error);
+        logger.error(`[${slug}] FATAL: import failed:`, error);
     }
 
     console.log("Done! Exiting...");
@@ -169,6 +168,13 @@ async function processAllImports(): Promise<void> {
         } catch (error) {
             logger.error(`[${dirName}] Import failed:`, error);
             failedCount++;
+            logger.info(`[${dirName}] Attempting to rollback tournament`);
+            try {
+                await axios.delete(`${process.env.CLIENT_URL}/api/tournaments/${dirName}`);
+            } catch (error) {
+                logger.error(`[${dirName}] Could not rollback tournament: ${error}`);
+            }
+            logger.info(`[${dirName}] Rollback successful`);
         }
     }
 
